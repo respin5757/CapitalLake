@@ -1,0 +1,47 @@
+# Generated data and execution reports
+/data/raw/
+/data/processed/
+/data/reports/
+*.parquet
+execution_report_*
+
+# Local scripts
+/scripts/precision_profile.py
+/src/test.py
+
+# Python environments and caches
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Private configuration and credentials
+.env
+.env.*
+*.env
+!.env.example
+credentials/
+secrets/
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
+
+# Editors and macOS
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+._*
+
+# Local regression fixtures
+/tests/fixtures/sec_validation_fixtures/
+/data/tests/sec_validation_fixtures/
