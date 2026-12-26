@@ -69,12 +69,13 @@ def date_validation(dataframe):
         errors="coerce"
     )
     
-    invalid_start = (
-        dataframe["start"].notna() & parsed_start.isna()
+    iso_date = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    invalid_start = dataframe["start"].notna() & (
+        parsed_start.isna() | ~dataframe["start"].str.fullmatch(iso_date, na=False)
     )
-    
-    invalid_end = parsed_end.isna()
-    invalid_filed = parsed_filed.isna()
+
+    invalid_end = parsed_end.isna() | ~dataframe["end"].str.fullmatch(iso_date, na=False)
+    invalid_filed = parsed_filed.isna() | ~dataframe["filed"].str.fullmatch(iso_date, na=False)
     
     invalid_period = parsed_start > parsed_end
     
@@ -88,7 +89,20 @@ def date_validation(dataframe):
     return invalid_dates.sum() == 0
     
     
-        
+def duplicate_check(dataframe):
+    observation_key = [
+        "cik",
+        "taxonomy",
+        "concept",
+        "unit",
+        "start",
+        "end",
+        "accn"
+    ]
+
+    return not dataframe.duplicated(
+        subset=observation_key
+    ).any()
 
 def validation(raw_data, dataframe, requested_cik): 
     
@@ -105,7 +119,9 @@ def validation(raw_data, dataframe, requested_cik):
         "row_count": row_count(raw_data, dataframe),
         "null_check": null_check(dataframe),
         "cik_check": cik_check(raw_data, dataframe, requested_cik),
-        "date_validation": date_validation(dataframe)
+        "date_validation": date_validation(dataframe),
+        "finite_values": not dataframe["val"].isin([float("inf"), float("-inf")]).any(),
+        "duplicate_check": duplicate_check(dataframe)
     }
 
     return {

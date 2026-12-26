@@ -42,9 +42,7 @@ def extract_financial_facts(company_data):
     return processed_company_data
 
 def create_dataframe(records):
-    df = pd.DataFrame(records)
-
-    df = df.astype({
+    schema = {
         "company_name": "string",
         "cik": "string",
         "concept": "string",
@@ -59,7 +57,6 @@ def create_dataframe(records):
         "filed": "string",
         "start": "string",
         "frame": "string"
-    })
-
-    return df
+    }
+    return pd.DataFrame(records, columns=list(schema)).astype(schema)
 

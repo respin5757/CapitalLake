@@ -1,7 +1,5 @@
 # Generated data and execution reports
-/data/raw/
-/data/processed/
-/data/reports/
+/data/
 *.parquet
 execution_report_*
 

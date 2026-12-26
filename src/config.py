@@ -12,6 +12,10 @@ processed_dir = project_dir / "data" / "processed"
 
 reports_dir = project_dir / "data" / "reports"
 
+batches_dir = project_dir / "data" / "batches"
+
+landing_volume = "dbfs:/Volumes/capital_lake/landing/ingestion_batches"
+
 def sec_headers():
     email = os.environ.get("SEC_EMAIL")
     if email is None:
@@ -33,5 +37,5 @@ def sec_headers():
     }
 
 
-for directory in (raw_dir, processed_dir, reports_dir):
+for directory in (raw_dir, processed_dir, reports_dir, batches_dir):
     directory.mkdir(parents=True, exist_ok=True)
