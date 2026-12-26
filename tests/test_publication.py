@@ -92,6 +92,9 @@ class BatchTests(unittest.TestCase):
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
+        temporary = self.enterContext(tempfile.TemporaryDirectory())
+        self.summary = Path(temporary) / "summary.md"
+        self.enterContext(patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(self.summary)}))
         self.state = self.enterContext(patch.object(run_pipeline, "load_published_state", return_value=BASE))
         self.main = self.enterContext(patch.object(run_pipeline, "main"))
         self.read = self.enterContext(patch.object(run_pipeline, "read_json_file"))
@@ -99,18 +102,22 @@ class WorkflowTests(unittest.TestCase):
         self.jobs = self.enterContext(patch.object(run_pipeline, "run_databricks_job", return_value="42"))
 
     def test_no_change_skips_databricks(self):
-        self.main.return_value = pd.DataFrame({"CIK": [CIK], "Status": ["UNCHANGED"]})
+        self.main.return_value = pd.DataFrame({"CIK": [CIK], "Status": ["UNCHANGED"], "Rows": [0]})
         run_pipeline.run_pipeline(17)
         self.jobs.assert_not_called()
+        self.assertIn("0 validated observations", self.summary.read_text())
 
     def test_all_failed_errors_without_a_job(self):
-        self.main.return_value = pd.DataFrame({"CIK": [CIK], "Status": ["INGESTION_ERROR"]})
+        self.main.return_value = pd.DataFrame({"CIK": [CIK], "Status": ["INGESTION_ERROR"], "Rows": [0]})
         with self.assertRaisesRegex(RuntimeError, "All 1 company"):
             run_pipeline.run_pipeline(17)
         self.jobs.assert_not_called()
 
     def stage(self, companies, statuses, reference=None):
-        self.main.return_value = pd.DataFrame({"CIK": [CIK, OTHER_CIK], "Status": statuses})
+        rows = {company["cik"]: company["rows"] for company in companies}
+        self.main.return_value = pd.DataFrame({
+            "CIK": [CIK, OTHER_CIK], "Status": statuses, "Rows": [rows.get(CIK, 0), rows.get(OTHER_CIK, 0)],
+        })
         self.files.return_value = {"pending.json"}
         manifest = {"batch_id": NEW_BATCH, "test_run": False, "companies": companies, "base_batch_id": BATCH}
         next_state = {
@@ -129,6 +136,7 @@ class WorkflowTests(unittest.TestCase):
             run_pipeline.run_pipeline(17)
         self.jobs.assert_called_once_with(17, NEW_BATCH)
         self.assertEqual(self.state.call_count, 2)
+        self.assertIn("1 validated observations", self.summary.read_text())
 
     def test_reference_only_batch_runs_and_verifies_publication(self):
         self.stage([], ["UNCHANGED", "UNCHANGED"], REFERENCE)

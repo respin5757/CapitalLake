@@ -1,5 +1,7 @@
 # CapitalLake
 
+[Open the live Streamlit app](https://capitallake.streamlit.app/)
+
 CapitalLake is an incremental SEC financial data platform that turns Company Facts into annual and quarterly financial datasets in Databricks. Its Streamlit workbench lets you compare issuers, inspect data quality, and follow financial values back to their SEC filings.
 
 ## Scale and stack
