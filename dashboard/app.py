@@ -11,6 +11,8 @@ from research import (
     filing_url, listings, period_label, read_research,
 )
 
+from snapshot_feed import REFRESH_SECONDS, SnapshotFeed
+
 
 HERE = Path(__file__).resolve().parent
 SNAPSHOT = HERE.parent / "data" / "dashboard" / "research_snapshot.zip"
@@ -32,6 +34,11 @@ STATUSES = {
 @st.cache_data(show_spinner=False)
 def load_snapshot(path, modified_ns):
     return read_research(path)
+
+
+@st.cache_resource
+def public_feed():
+    return SnapshotFeed(read_research)
 
 
 def heading(title, detail="", symbol=""):
@@ -525,31 +532,44 @@ def data_page(gold, coverage, checks, metadata, labels):
 
 st.set_page_config(page_title="CapitalLake | Financial Research", layout="wide")
 st.html(f"<style>{(HERE / 'styles.css').read_text()}</style>")
-metadata = None
-if SNAPSHOT.exists():
-    metadata, gold, coverage, checks = load_snapshot(SNAPSHOT, SNAPSHOT.stat().st_mtime_ns)
-publication = (
-    f'Published <time datetime="{escape(metadata["published_at"])}">{pd.Timestamp(metadata["published_at"]):%b %d, %Y}</time>'
-    if metadata else "Snapshot required"
-)
-st.html(
-    '<div class="masthead"><div><span class="wordmark">CapitalLake</span>'
-    '<span class="brand-context">SEC filing research</span></div>'
-    f'<div class="publication">{publication}</div></div>'
-)
-if metadata is None:
-    st.info("Export a research snapshot with src/export_gold.py using the setup in the README.")
-    st.stop()
 
-labels = company_labels(coverage)
-with st.container(key="workspace"):
-    view = st.segmented_control(
-        "Research view", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed",
-        width="stretch", wrap=False
+
+@st.fragment(run_every=REFRESH_SECONDS if not SNAPSHOT.exists() else None)
+def render():
+    stale = False
+    if SNAPSHOT.exists():
+        snapshot = load_snapshot(SNAPSHOT, SNAPSHOT.stat().st_mtime_ns)
+    else:
+        snapshot, stale = public_feed().get()
+    metadata = snapshot[0] if snapshot else None
+    publication = (
+        f'Published <time datetime="{escape(metadata["published_at"])}">{pd.Timestamp(metadata["published_at"]):%b %d, %Y}</time>'
+        if metadata else "Snapshot required"
     )
-if view == VIEWS[1]:
-    compare_page(gold, labels)
-elif view == VIEWS[2]:
-    data_page(gold, coverage, checks, metadata, labels)
-else:
-    company_page(gold, coverage, labels)
+    st.html(
+        '<div class="masthead"><div><span class="wordmark">CapitalLake</span>'
+        '<span class="brand-context">SEC filing research</span></div>'
+        f'<div class="publication">{publication}</div></div>'
+    )
+    if metadata is None:
+        st.info("The public snapshot is temporarily unavailable. This page retries automatically.")
+        return
+    if stale:
+        st.caption("Showing the most recent verified snapshot while the feed is unavailable.")
+    _, gold, coverage, checks = snapshot
+
+    labels = company_labels(coverage)
+    with st.container(key="workspace"):
+        view = st.segmented_control(
+            "Research view", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed",
+            width="stretch", wrap=False
+        )
+    if view == VIEWS[1]:
+        compare_page(gold, labels)
+    elif view == VIEWS[2]:
+        data_page(gold, coverage, checks, metadata, labels)
+    else:
+        company_page(gold, coverage, labels)
+
+
+render()

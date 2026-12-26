@@ -1,10 +1,15 @@
 # Databricks notebook source
 import json
 import re
+import sys
 from datetime import datetime, timezone
 
 dbutils.widgets.text("batch_id", "")
+dbutils.widgets.text("snapshot_module_dir", "")
 batch_id = dbutils.widgets.get("batch_id")
+module_dir = dbutils.widgets.get("snapshot_module_dir")
+if module_dir:
+    sys.path.insert(0, module_dir)
 
 assert re.fullmatch(r"\d{8}_\d{6}_\d{6}", batch_id)
 
@@ -64,6 +69,12 @@ if state["last_batch_id"] != batch_id:
     state["last_batch_id"] = batch_id
 
     state["published_at"] = datetime.now(timezone.utc).isoformat()
+
+    from snapshot_format import SNAPSHOT_NAME, write_volume_snapshot
+
+    state["snapshot"] = write_volume_snapshot(
+        spark, state, f"{landing_path}/{batch_id}/{SNAPSHOT_NAME}"
+    )
 
     assert dbutils.fs.put(
         state_path,

@@ -2,15 +2,6 @@
 
 import pandas as pd
 
-from config import raw_dir
-from file_utils import load_json
-
-def load_raw_data(cik):
-    
-    company_data = load_json(raw_dir/f"CIK{cik}.json")
-        
-    return company_data
-
 def extract_financial_facts(company_data):
     
     cik = str(company_data['cik']).zfill(10)

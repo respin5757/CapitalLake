@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import os
 import time
+from pathlib import Path
 
 from batch_utils import BATCH_ID, landing_volume, load_published_state, matches, read_json_file, volume_files
 from databricks_cli import databricks
@@ -37,8 +39,15 @@ def run_databricks_job(job_id, batch_id):
 
 
 def run_pipeline(job_id):
+    started = time.monotonic()
     base = load_published_state()
     report = main()
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as log:
+            log.write("### SEC ingestion\n\n")
+            for result, count in report["Status"].value_counts().items():
+                log.write(f"- {result} · {count:,} issuers\n")
+            log.write(f"- {report['Rows'].sum():,} validated observations in {time.monotonic() - started:.0f}s\n")
     failed = int((~report["Status"].isin(["PASS", "UNCHANGED"])).sum())
     if failed == len(report):
         raise RuntimeError(f"All {failed} company ingestions failed.")
@@ -80,6 +89,9 @@ def run_pipeline(job_id):
         ):
             raise RuntimeError(f"Run {run_id} succeeded, but publication state differs from batch {batch_id}.")
         print(f"Verified publication of batch {batch_id} in Databricks run {run_id}.")
+        if summary:
+            with Path(summary).open("a", encoding="utf-8") as log:
+                log.write(f"- Published batch `{batch_id}` in Databricks run `{run_id}`.\n")
 
     if failed:
         raise RuntimeError(f"{failed} of {len(report)} company ingestions failed. See the execution summary.")

@@ -23,6 +23,7 @@ __pycache__/
 .env.*
 *.env
 !.env.example
+.streamlit/secrets.toml
 credentials/
 secrets/
 credentials.json

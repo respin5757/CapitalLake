@@ -8,7 +8,7 @@ CapitalLake is an incremental SEC financial data platform that turns Company Fac
 | ---: | ---: | ---: | ---: |
 | **11,444,740** | **491** | **6,488** | **25,936** |
 
-The configured universe targets **500 issuers**. The table reflects verified published coverage.
+The published expansion added 292 issuers and skipped 199 unchanged payloads. Databricks completed in 7m 34s. The pinned list targets 500 issuers.
 
 **Stack** · Python 3.12, pandas, PyArrow, Parquet, PySpark, Delta Lake, Unity Catalog, Databricks Jobs, GitHub Actions, Streamlit, Altair
 
@@ -22,7 +22,7 @@ The configured universe targets **500 issuers**. The table reflects verified pub
 
 - **Incremental ingestion.** Fingerprints SEC payloads, standardizes the schema, validates source observations, and stages changed issuers as Parquet.
 - **Medallion modeling.** Selective Delta Lake updates replace changed Bronze observations. Silver selects the latest accounting facts, and Gold constructs annual and quarterly financials.
-- **Orchestration.** GitHub Actions tests ingestion, uses scoped OAuth to call Databricks Jobs, and checks that the publication checkpoint advanced after downstream tasks succeeded. Manual dispatch is available in the workflow configuration.
+- **Orchestration.** GitHub Actions tests ingestion and calls Databricks Jobs with scoped OAuth. The job checks the snapshot before advancing the checkpoint, and Actions publishes the verified archive to GitHub Releases.
 - **Traceability.** Gold retains filing accessions and compares fiscal-year totals with the sum of reported and derived quarters where periods, values, and concepts are comparable.
 
 Gold covers mapped US GAAP concepts in USD. The workbench labels derived quarters and contract-revenue proxies. Coverage varies by issuer and fiscal period.
@@ -44,24 +44,20 @@ flowchart TB
         Silver --> Gold["Gold<br/>Financials and reconciliation"]
     end
 
-    Transform --> Checkpoint["Publication state<br/>Batch ID and issuer hashes"]
+    Transform --> Checkpoint["Publication state<br/>Batch ID, issuer hashes, snapshot checksum"]
     Checkpoint -. informs next ingestion .-> Python
-    Transform --> Snapshot["Local Parquet snapshot<br/>Financials, coverage, quality"]
-    Checkpoint -. checked during export .-> Snapshot
-    Snapshot --> App["Streamlit research workbench"]
+    Checkpoint --> Releases["GitHub Releases<br/>Versioned Parquet snapshot"]
+    Releases -->|HTTPS| App["Streamlit research workbench"]
 ```
 
 ## Run locally
 
-Use Python 3.12, the Databricks CLI, and a SQL warehouse. The export profile needs read access to the landing checkpoint and analytics tables. Streamlit runs offline after the export.
+Use Python 3.12. The app reads the [public data releases](https://github.com/respin5757/CapitalLake/releases) over HTTPS. A local export takes precedence when present.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r dashboard/requirements.txt
-databricks auth login --host YOUR_WORKSPACE_URL --profile capitallake
-export DATABRICKS_CONFIG_PROFILE=capitallake
-python src/export_gold.py --warehouse-id YOUR_WAREHOUSE_ID
 python -m streamlit run dashboard/app.py --server.address 127.0.0.1
 ```
 

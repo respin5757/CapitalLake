@@ -17,6 +17,8 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' || vars.CAPITAL_LAKE_WEEKLY_ENABLED == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -40,3 +42,10 @@ jobs:
           DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
           SEC_EMAIL: ${{ secrets.SEC_EMAIL }}
         run: python src/run_pipeline.py --job-id 404750582311017
+      - name: Publish verified research snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: python src/publish_snapshot.py

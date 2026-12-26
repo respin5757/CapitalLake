@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import pandas as pd
 
 import export_gold
+from snapshot_format import GOLD_PARTITIONS, METRICS
 from expand_universe import select_ciks
 
 
@@ -46,18 +47,18 @@ class ExpansionTests(unittest.TestCase):
 class SnapshotExportTests(unittest.TestCase):
     def test_exports_disjoint_partitions_and_publishes_one_local_archive(self):
         rows = []
-        for issuer in range(export_gold.GOLD_PARTITIONS):
+        for issuer in range(GOLD_PARTITIONS):
             for frequency, quarter in (("Annual", None), ("Quarterly", "4")):
                 rows.append({
                     "frequency": frequency, "fiscal_quarter": quarter,
                     "cik": f"{issuer + 4:010d}", "company_name": "Example", "taxonomy": "us-gaap",
                     "currency": "USD", "fiscal_year": "2025", "period_start": "2025-01-01",
                     "period_end": "2025-12-31", "revenue_is_contract_proxy": "false",
-                    **dict.fromkeys(export_gold.METRICS, "100"),
+                    **dict.fromkeys(METRICS, "100"),
                 })
         gold = pd.DataFrame(rows)
         coverage = pd.DataFrame({
-            "cik": [gold["cik"].iloc[0]], "observations": ["10"], "latest_facts": ["5"], "conflicts": ["0"],
+            "cik": gold["cik"].unique(), "observations": "10", "latest_facts": "5", "conflicts": "0",
         })
         checks = pd.DataFrame({
             "period_end": ["2025-12-31"], **dict.fromkeys((
@@ -66,10 +67,10 @@ class SnapshotExportTests(unittest.TestCase):
             ), ["1"]),
         })
         partitions = []
-        for bucket in range(export_gold.GOLD_PARTITIONS):
-            partitions.append(gold[gold["cik"].astype(int).mod(export_gold.GOLD_PARTITIONS).eq(bucket)])
+        for bucket in range(GOLD_PARTITIONS):
+            partitions.append(gold[gold["cik"].astype(int).mod(GOLD_PARTITIONS).eq(bucket)])
 
-        state = {"last_batch_id": "20261225_222334_552089", "published_at": "2026-12-25T22:46:32Z", "hashes": {}}
+        state = {"last_batch_id": "20261225_222334_552089", "published_at": "2026-12-25T22:46:32Z", "hashes": dict.fromkeys(coverage["cik"], "0" * 64)}
         with (
             TemporaryDirectory() as directory,
             patch("export_gold.load_published_state", return_value=state),
@@ -78,7 +79,7 @@ class SnapshotExportTests(unittest.TestCase):
             destination = Path(directory) / "snapshot.zip"
             frame, metadata = export_gold.export_gold("warehouse", destination)
             self.assertEqual(len(frame), len(gold))
-            for bucket, call in enumerate(query.call_args_list[:export_gold.GOLD_PARTITIONS]):
+            for bucket, call in enumerate(query.call_args_list[:GOLD_PARTITIONS]):
                 self.assertEqual(call.args[1].count(f"pmod(CAST(cik AS BIGINT), 4) = {bucket}"), 2)
             with ZipFile(destination) as archive:
                 self.assertEqual(set(archive.namelist()), {

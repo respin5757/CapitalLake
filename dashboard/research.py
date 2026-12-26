@@ -31,8 +31,10 @@ RATIOS = {
 METRICS = {**AMOUNTS, **RATIOS}
 
 
-def read_research(path):
+def read_research(path, *, max_bytes=None):
     with ZipFile(path) as archive:
+        if max_bytes is not None and sum(entry.file_size for entry in archive.infolist()) > max_bytes:
+            raise ValueError("Snapshot archive exceeds its unpacked size limit.")
         metadata = json.loads(archive.read("metadata.json"))
         tables = [
             pd.read_parquet(BytesIO(archive.read(f"{name}.parquet")))

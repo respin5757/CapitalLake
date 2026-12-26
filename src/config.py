@@ -6,10 +6,6 @@ from pathlib import Path
 
 project_dir = Path(__file__).resolve().parent.parent
 
-raw_dir = project_dir / "data" / "raw"
-
-processed_dir = project_dir / "data" / "processed"
-
 reports_dir = project_dir / "data" / "reports"
 
 batches_dir = project_dir / "data" / "batches"
@@ -37,5 +33,5 @@ def sec_headers():
     }
 
 
-for directory in (raw_dir, processed_dir, reports_dir, batches_dir):
+for directory in (reports_dir, batches_dir):
     directory.mkdir(parents=True, exist_ok=True)
