@@ -63,7 +63,10 @@ class SnapshotFeed:
             try:
                 candidate = download(release, self.read_research)
             except (requests.RequestException, *ARCHIVE_ERRORS) as error:
-                LOG.warning("Skipping unreadable snapshot %s (%s)", tag, type(error).__name__)
+                LOG.warning(
+                    "Skipping unreadable snapshot %s (%s)", tag, type(error).__name__,
+                    exc_info=isinstance(error, TypeError),
+                )
                 continue
             self.tag, self.snapshot = tag, candidate
             self.stale = position != 0
