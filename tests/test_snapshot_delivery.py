@@ -4,10 +4,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+import pandas as pd
 import requests
 
 import publish_snapshot as publisher
+import snapshot_format as snapshot
 from dashboard import snapshot_feed as feed
+from dashboard.research import read_research
 
 
 BATCH = "20261226_020331_350930"
@@ -23,6 +26,35 @@ def release(tag=TAG, *, draft=False, digest="a" * 64):
             "browser_download_url": f"https://github.com/{feed.REPOSITORY}/releases/download/{tag}/{feed.ASSET}",
         }],
     }
+
+
+class SnapshotFormatTests(unittest.TestCase):
+    def test_spark_plan_metadata_does_not_prevent_parquet_export(self):
+        cik = "0000320193"
+        periods = pd.DataFrame({
+            "cik": [cik, cik], "frequency": ["Annual", "Quarterly"],
+            "taxonomy": "us-gaap", "currency": "USD", "fiscal_year": 2025,
+            "fiscal_quarter": [None, 4], "period_start": "2025-01-01",
+            "period_end": "2025-12-31", "revenue_is_contract_proxy": False,
+            **dict.fromkeys(snapshot.METRICS, 1),
+        })
+        coverage = pd.DataFrame({"cik": [cik], "observations": [2], "latest_facts": [2], "conflicts": [0]})
+        checks = pd.DataFrame({
+            "period_end": ["2025-12-31"], "fiscal_year": [2025], "populated_quarters": [4],
+            "annual_value": [4], "quarterly_total": [4], "difference": [0],
+            "tolerance": [1], "derived_quarters": [0],
+        })
+        for frame in (periods, coverage, checks):
+            frame.attrs["plan_metrics"] = object()
+        spark = Mock()
+        spark.sql.return_value.toPandas.side_effect = [periods, coverage, checks]
+        state = {"last_batch_id": BATCH, "published_at": "2026-12-26T02:30:00Z", "hashes": {cik: "a" * 64}}
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / snapshot.SNAPSHOT_NAME
+            snapshot.write_volume_snapshot(spark, state, destination)
+            metadata, financials, issuers, reconciliation = read_research(destination)
+        self.assertEqual(metadata["batch_id"], BATCH)
+        self.assertEqual((len(financials), len(issuers), len(reconciliation)), (2, 1, 1))
 
 
 class FeedTests(unittest.TestCase):

@@ -125,10 +125,16 @@ def write_snapshot(query, state, destination, *, partitioned=False):
 
 
 def write_volume_snapshot(spark, state, destination):
+    def collect(statement):
+        frame = spark.sql(statement).toPandas()
+        # Spark Connect attaches plan metrics that pandas cannot serialize to Parquet.
+        frame.attrs.clear()
+        return frame
+
     # ZIP and Parquet writers seek. Build on driver storage and copy sequentially to the volume.
     with TemporaryDirectory() as scratch:
         local = Path(scratch) / SNAPSHOT_NAME
-        write_snapshot(lambda statement: spark.sql(statement).toPandas(), state, local)
+        write_snapshot(collect, state, local)
         size = local.stat().st_size
         with local.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
