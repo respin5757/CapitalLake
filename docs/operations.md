@@ -31,7 +31,7 @@ Run [the workflow](../.github/workflows/financial_pipeline.yml) manually. Verify
 
 Notebook 05 builds one Parquet archive on the driver and checks its copy before advancing the checkpoint. Actions verifies the checksum, uploads a draft prerelease, checks the upload, then makes it public. It skips existing versions and retains the three most recent data releases.
 
-Set the Community Cloud entrypoint to `dashboard/app.py` on `main` with Python 3.12. Streamlit checks for updates every ten minutes and keeps the most recent usable data during outages. The host uses no Databricks credentials. A cold start needs a reachable feed, and Community Cloud can sleep when idle. [Hosting limits](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app)
+Deploy `dashboard/app.py` from `main` on Community Cloud. Streamlit checks for updates every ten minutes and keeps the most recent usable data during outages. The host uses no Databricks credentials. A cold start needs a reachable feed, and Community Cloud can sleep when idle. [Hosting limits](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app)
 
 ## Recover a failed batch
 

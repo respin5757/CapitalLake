@@ -8,9 +8,9 @@ CapitalLake is an incremental SEC financial data platform that turns Company Fac
 
 | Source observations | Published issuers | Annual Gold records | Quarterly Gold records |
 | ---: | ---: | ---: | ---: |
-| **11,444,740** | **491** | **6,488** | **25,936** |
+| **11,652,405** | **500** | **6,590** | **26,352** |
 
-The published expansion added 292 issuers and skipped 199 unchanged payloads. Databricks completed in 7m 34s. The pinned list targets 500 issuers.
+The expansion to 500 issuers skipped 491 unchanged payloads and validated 207,665 observations for nine additions.
 
 **Stack** · Python 3.12, pandas, PyArrow, Parquet, PySpark, Delta Lake, Unity Catalog, Databricks Jobs, GitHub Actions, Streamlit, Altair
 
@@ -35,7 +35,7 @@ Gold covers mapped US GAAP concepts in USD. The workbench labels derived quarter
 %%{init: {"theme": "neutral", "flowchart": {"nodeSpacing": 24, "rankSpacing": 26, "wrappingWidth": 175}}}%%
 flowchart TB
     SEC["SEC EDGAR<br/>Company Facts"] --> Python["Python ingestion<br/>Hash, validate, and stage"]
-    Actions["GitHub Actions<br/>Manual dispatch"] -. runs .-> Python
+    Actions["GitHub Actions<br/>Manual and weekly triggers"] -. runs .-> Python
     Python --> Landing["Unity Catalog landing<br/>Parquet, manifest, pending marker"]
     Actions -. submits pending batch .-> Transform
     Landing --> Transform
